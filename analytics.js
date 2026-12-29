@@ -261,13 +261,17 @@
     const contact = method => emit(method + '_click',{method});
     document.addEventListener('click', e => {
       const a = e.target.closest?.('a[href]');
-      if (!a) return;
+      if (!a) {
+        if (e.target.closest?.('[data-project-lightbox-index]')) emit('gallery_open');
+        else if (e.target.closest?.('[data-project-viewer-index],[data-project-viewer-prev],[data-project-viewer-next],[data-project-lightbox-prev],[data-project-lightbox-next]')) once('gallery_browse');
+        return;
+      }
       let url;
       try { url = new URL(a.href, location.href); } catch { return; }
       if (/^(wa\.me|(?:api\.|web\.)?whatsapp\.com)$/.test(url.hostname) || url.protocol === 'whatsapp:') contact('whatsapp');
       else if (url.protocol === 'mailto:') contact('email');
       else if (url.protocol === 'tel:') contact('phone');
-      else if (url.origin === location.origin && url.hash === '#contacto') emit('contact_cta');
+      else if (url.origin === location.origin && (url.hash === '#contacto' || /^\/contacto\/?$/.test(url.pathname))) emit('contact_cta');
       else if (a.closest('.language-toggle')) emit('language_switch');
     }, true);
     document.addEventListener('play',e => {
@@ -275,8 +279,13 @@
     }, true);
     document.addEventListener('lead-saved', () => emit('generate_lead',{method:'web'}));
     document.addEventListener('whatsapp-prepared', () => contact('whatsapp'));
+    document.addEventListener('keydown', e => {
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+          e.target.closest?.('[data-project-viewer],.project-lightbox')) once('gallery_browse');
+    });
     document.addEventListener('project-open', () => emit('project_open'));
-    document.addEventListener('roberto-moraga-map-project-select', () => emit('project_map_select'));
+    document.addEventListener('project-browse', () => once('project_browse'));
+    window.addEventListener('roberto-moraga-map-project-select', () => emit('project_map_select'));
     if (/^\/proyectos\/[\w-]+\/(?:index\.html)?$/.test(path)) {
       const slug = path.split('/')[2];
       emit('view_item',{items:[{item_id:slug,item_name:slug,item_category:'proyecto'}]});

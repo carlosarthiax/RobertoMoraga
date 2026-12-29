@@ -150,6 +150,8 @@
   function pushTrackingEvent(eventName) {
     if (eventName === "roberto_moraga_project_open") {
       document.dispatchEvent(new Event("project-open"));
+    } else if (eventName === "roberto_moraga_project_browse") {
+      document.dispatchEvent(new Event("project-browse"));
     }
   }
 
