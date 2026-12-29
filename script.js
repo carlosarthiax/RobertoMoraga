@@ -146,14 +146,11 @@
     }));
   }
 
-  function pushTrackingEvent(eventName, params = {}) {
-    window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push({
-      event: eventName,
-      page_path: window.location.pathname,
-      page_title: document.title,
-      ...params,
-    });
+  // No pre-consent queue or raw link/form fields. analytics.js listens after opt-in.
+  function pushTrackingEvent(eventName) {
+    if (eventName === "roberto_moraga_project_open") {
+      document.dispatchEvent(new Event("project-open"));
+    }
   }
 
   function pushTrackingEventOnce(eventName, markerKey, params = {}) {
@@ -1763,6 +1760,7 @@
             throw new Error(errorMessage);
           }
 
+          document.dispatchEvent(new Event("lead-saved"));
           form.reset();
           callbackPhoneParts(form);
           document.querySelectorAll("[data-range-pair]").forEach((group) => syncRangePair(group));

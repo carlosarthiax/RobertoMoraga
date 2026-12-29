@@ -1,647 +1,285 @@
+// Public site only. Basic Consent Mode: load no third-party tag until opt-in.
 (() => {
-  const html = document.documentElement;
-  const body = document.body;
-  const GTM_CONTAINER_ID = "GTM-WPTSNJSX";
-  const privatePathPrefixes = [
-    "/backoffice",
-    "/panel-roberto-moraga-4f7d2c",
-    "/portal-inversores",
-  ];
-  const privateBodyClasses = new Set(["backoffice-page", "investor-page"]);
-  const pageLanguage = html.lang?.toLowerCase().startsWith("en") ? "en" : "es";
-  const manualMode = String(body?.dataset?.robertoMoragaAnalytics || html.dataset?.robertoMoragaAnalytics || "")
-    .trim()
-    .toLowerCase() === "manual";
-  // Keep this conservative: only obvious automation should be excluded.
-  const botUserAgentPattern =
-    /(?:\b(bot|crawler|spider)\b|headlesschrome|chrome-lighthouse|lighthouse|phantomjs|selenium|playwright|puppeteer|googlebot|adsbot-google|mediapartners-google|bingpreview|facebookexternalhit|duckduckbot|baiduspider|yandexbot|semrushbot|ahrefsbot|mj12bot|dotbot|applebot|ia_archiver|slurp|curl|wget|python-requests|scrapy)/i;
-  const botGlobalFlags = ["_phantom", "callPhantom", "__nightmare", "domAutomation", "domAutomationController"];
-  const seenEvents = new Set();
-  const seenScrollThresholds = new Set();
-  const seenForms = new WeakSet();
-  const scrollThresholds = [25, 50, 75, 90];
-
-  let scrollTicking = false;
-  let gtmBootstrapped = false;
-
-  function isLikelyBotEnvironment() {
-    if (navigator.webdriver) {
-      return true;
-    }
-
-    if (botGlobalFlags.some((key) => Boolean(window[key]))) {
-      return true;
-    }
-
-    return botUserAgentPattern.test(String(navigator.userAgent || ""));
-  }
-
-  const botTrafficDetected = isLikelyBotEnvironment();
-
-  function shouldLoadGtm(pathname = window.location.pathname) {
-    if (botTrafficDetected) {
-      return false;
-    }
-
-    const path = String(pathname || "").toLowerCase();
-    if (privatePathPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
-      return false;
-    }
-
-    return !Array.from(privateBodyClasses).some((className) => body?.classList?.contains(className));
-  }
-
-  function bootstrapGtm() {
-    if (gtmBootstrapped || !GTM_CONTAINER_ID || !shouldLoadGtm()) {
-      return;
-    }
-
-    if (window.google_tag_manager?.[GTM_CONTAINER_ID]) {
-      gtmBootstrapped = true;
-      return;
-    }
-
-    gtmBootstrapped = true;
-    window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push({
-      "gtm.start": Date.now(),
-      event: "gtm.js",
-    });
-
-    const gtmScript = document.createElement("script");
-    gtmScript.async = true;
-    gtmScript.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GTM_CONTAINER_ID)}&l=dataLayer`;
-
-    const firstScript = document.getElementsByTagName("script")[0];
-    if (firstScript?.parentNode) {
-      firstScript.parentNode.insertBefore(gtmScript, firstScript);
-      return;
-    }
-
-    (document.head || document.documentElement).appendChild(gtmScript);
-  }
-
-  const CONSENT_KEY = "roberto_moraga_cookie_consent_v1";
-  const META_PIXEL_ID = "1699340588420053";
-  let consent = { analytics: false, marketing: false };
-
-  function readConsent() {
+  'use strict';
+  const site = {"key":"moraga","name":"Roberto Moraga","domain":"robertomoraga.com","id":"G-15FQ3V6EB0","accent":"#1e3642","policy":"/cookies/","pixel":"1699340588420053"};
+  const id = site.id;
+  const path = location.pathname.toLowerCase();
+  if (![site.domain, 'www.' + site.domain].includes(location.hostname) ||
+      /^\/(?:backoffice|panel-|portal-inversores|inversores|admin|login|api\/)/.test(path) ||
+      document.body.matches('.investor-page,.backoffice-page') ||
+      document.getElementById('site-preferences') ||
+      navigator.webdriver || /headlesschrome|lighthouse|googlebot|bingbot|facebookexternalhit|crawler|spider/i.test(navigator.userAgent)) return;
+  const en = document.documentElement.lang.startsWith('en');
+  const msg = (es, english) => en ? english : es;
+  const key = site.key + '_preferences_v3';
+  const age = 180 * 86400;
+  const off = {analytics:false, signals:false, meta:false};
+  const normalize = v => ({
+    analytics:v.analytics === true,
+    signals:v.analytics === true && v.signals === true,
+    meta:!!site.pixel && v.meta === true
+  });
+  const read = () => {
     try {
-      const saved = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null");
-      if (saved && saved.version === 1) {
-        consent.analytics = saved.analytics === true;
-        consent.marketing = saved.marketing === true;
-      }
-    } catch (_) {}
+      const v = JSON.parse(localStorage.getItem(key));
+      if (v && typeof v.analytics === 'boolean' && Number.isFinite(v.at) &&
+          v.at <= Date.now() && Date.now() - v.at < age * 1000) return normalize(v);
+    } catch {}
+    return null;
+  };
+  const saved = read();
+  let active = saved || off;
+  let loaded = false;
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  window.gtag = gtag;
+  const mode = v => ({
+    analytics_storage:v.analytics ? 'granted':'denied',
+    ad_storage:v.signals ? 'granted':'denied',
+    ad_user_data:v.signals ? 'granted':'denied',
+    ad_personalization:'denied'
+  });
+  gtag('consent','default',mode(off));
+  gtag('set', 'ads_data_redaction', true);
+  gtag('set', 'allow_ad_personalization_signals', false);
+  function cleanPage() {
+    const u = new URL(location.pathname, location.origin);
+    for (const [k,v] of new URLSearchParams(location.search)) {
+      if (/^utm_(source|medium|campaign|id|content|term)$/.test(k) &&
+          /^[\p{L}\d _.-]{1,100}$/u.test(v) && !/\d{9,}/.test(v)) u.searchParams.set(k,v);
+    }
+    return u.href;
   }
-
-  function loadMetaPixel() {
-    if (!consent.marketing || window.fbq || !shouldLoadGtm()) return;
-    (function(f,b,e,v,n,t,s) {
-      if (f.fbq) return;
-      n = f.fbq = function() { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
-      if (!f._fbq) f._fbq = n;
-      n.push = n; n.loaded = true; n.version = "2.0"; n.queue = [];
-      t = b.createElement(e); t.async = true; t.src = v;
-      s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t,s);
-    })(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
-    window.fbq("init", META_PIXEL_ID);
-    window.fbq("track", "PageView");
-  }
-
-  function saveConsent(analytics, marketing) {
-    consent = { analytics: analytics === true, marketing: marketing === true };
+  function referrer() {
     try {
-      localStorage.setItem(CONSENT_KEY, JSON.stringify({
-        version: 1, analytics: consent.analytics, marketing: consent.marketing,
-        savedAt: new Date().toISOString()
-      }));
-    } catch (_) {}
-    if (consent.analytics) bootstrapGtm();
-    loadMetaPixel();
-    document.getElementById("rm-cookie-banner")?.remove();
-    showCookieSettingsButton();
+      const u = new URL(document.referrer);
+      return u.origin === location.origin ? u.origin + u.pathname : u.origin + '/';
+    } catch { return ''; }
   }
-
-  function showCookieSettingsButton() {
-    if (document.getElementById("rm-cookie-settings")) return;
-    const button = document.createElement("button");
-    button.id = "rm-cookie-settings";
-    button.type = "button";
-    button.textContent = "Cookies";
-    button.setAttribute("aria-label", pageLanguage === "en" ? "Open cookie settings" : "Abrir configuración de cookies");
-    button.addEventListener("click", () => renderConsentBanner(true));
-    document.body.appendChild(button);
+  function script(src) {
+    const tag = document.createElement('script');
+    tag.async = true;
+    tag.referrerPolicy = 'origin';
+    tag.src = src;
+    document.head.appendChild(tag);
   }
-
-  function renderConsentBanner(openPreferences = false) {
-    if (document.getElementById("rm-cookie-banner")) return;
-    const en = pageLanguage === "en";
-    const banner = document.createElement("section");
-    banner.id = "rm-cookie-banner";
-    banner.setAttribute("role", "dialog");
-    banner.setAttribute("aria-label", en ? "Cookie preferences" : "Preferencias de cookies");
-    banner.innerHTML = `
-      <div class="rm-cookie-copy">
-        <strong>${en ? "Your privacy matters" : "Tu privacidad importa"}</strong>
-        <p>${en
-          ? "We use necessary technologies for this site to work. With your permission, Google Tag Manager measures visits and Meta Pixel supports marketing measurement."
-          : "Usamos tecnologías necesarias para que esta web funcione. Si nos das permiso, Google Tag Manager mide las visitas y Meta Pixel permite medir campañas de marketing."}</p>
-        <a href="/cookies/">${en ? "Cookie policy" : "Política de cookies"}</a>
-      </div>
-      <div class="rm-cookie-actions">
-        <button type="button" class="rm-cookie-primary" data-rm-accept>${en ? "Recommended settings" : "Configuración recomendada"}</button>
-        <button type="button" class="rm-cookie-reject" data-rm-reject>${en ? "Reject" : "Rechazar"}</button>
-        <button type="button" class="rm-cookie-custom" data-rm-custom>${en ? "Customize" : "Personalizar"}</button>
-      </div>
-      <div class="rm-cookie-preferences" ${openPreferences ? "" : "hidden"}>
-        <label><input type="checkbox" checked disabled> ${en ? "Necessary (always active)" : "Necesarias (siempre activas)"}</label>
-        <label><input type="checkbox" data-rm-analytics ${consent.analytics ? "checked" : ""}> ${en ? "Measurement – Google Tag Manager" : "Medición – Google Tag Manager"}</label>
-        <label><input type="checkbox" data-rm-marketing ${consent.marketing ? "checked" : ""}> ${en ? "Marketing – Meta Pixel" : "Marketing – Meta Pixel"}</label>
-        <button type="button" class="rm-cookie-save" data-rm-save>${en ? "Save my choice" : "Guardar mi elección"}</button>
-      </div>`;
-    const style = document.createElement("style");
-    style.textContent = `
-      #rm-cookie-banner{position:fixed;z-index:99999;left:20px;right:20px;bottom:20px;max-width:760px;margin:auto;background:#fff;color:#26352f;padding:20px 22px;border:1px solid rgba(36,76,62,.18);border-radius:12px;box-shadow:0 12px 45px rgba(0,0,0,.2);font:14px/1.5 system-ui,sans-serif;display:flex;gap:22px;align-items:center;justify-content:space-between}
-      #rm-cookie-banner p{margin:5px 0 7px}#rm-cookie-banner a{color:#315b49;text-decoration:underline}
-      .rm-cookie-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:190px}
-      #rm-cookie-banner button{font:inherit;cursor:pointer;border:0;border-radius:7px;padding:10px 13px}
-      #rm-cookie-banner .rm-cookie-primary{background:#244c3e;color:#fff;font-weight:700}
-      #rm-cookie-banner .rm-cookie-reject{background:transparent;color:#777;font-size:12px;font-weight:700;padding:2px}
-      #rm-cookie-banner .rm-cookie-custom{background:transparent;color:#315b49;text-decoration:underline;font-size:12px;padding:2px}
-      .rm-cookie-preferences{flex-basis:100%;display:grid;gap:9px;padding-top:12px;border-top:1px solid #e6e9e7}
-      .rm-cookie-preferences[hidden]{display:none}
-      .rm-cookie-preferences label{display:flex;gap:8px;align-items:center}
-      .rm-cookie-preferences input{accent-color:#244c3e}
-      .rm-cookie-preferences .rm-cookie-save{background:#244c3e;color:#fff;justify-self:start;font-weight:700}
-      #rm-cookie-settings{position:fixed;z-index:99998;left:14px;bottom:14px;background:#244c3e;color:#fff;border:0;border-radius:20px;padding:7px 12px;font:12px system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 12px #0003}
-      @media(max-width:640px){#rm-cookie-banner{left:10px;right:10px;bottom:10px;padding:16px;display:block;max-height:85vh;overflow:auto}.rm-cookie-actions{margin-top:12px;min-width:0}.rm-cookie-primary{width:100%}}
-    `;
-    document.head.appendChild(style);
-    document.body.appendChild(banner);
-    banner.querySelector("[data-rm-accept]").addEventListener("click", () => saveConsent(true, true));
-    banner.querySelector("[data-rm-reject]").addEventListener("click", () => saveConsent(false, false));
-    banner.querySelector("[data-rm-custom]").addEventListener("click", () => {
-      banner.querySelector(".rm-cookie-preferences").hidden = false;
-    });
-    banner.querySelector("[data-rm-save]").addEventListener("click", () => saveConsent(
-      banner.querySelector("[data-rm-analytics]").checked,
-      banner.querySelector("[data-rm-marketing]").checked
-    ));
+  function emit(name, params = {}) {
+    if (loaded && active.analytics) gtag('event',name,{...params,send_to:id});
   }
-
-  function initConsent() {
-    readConsent();
-    if (consent.analytics) bootstrapGtm();
-    if (consent.marketing) loadMetaPixel();
-    if (!localStorage.getItem(CONSENT_KEY)) renderConsentBanner();
-    else showCookieSettingsButton();
-  }
-
-  function text(value) {
-    return String(value ?? "")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  function pageType() {
-    return body?.dataset?.pageType || html.dataset?.pageType || body?.className || "";
-  }
-
-  function sectionHeading(element) {
-    const heading = element?.querySelector?.(".eyebrow, h1, h2, h3, legend");
-    return text(heading?.textContent || "");
-  }
-
-  function sectionName(element) {
-    return (
-      element?.dataset?.analyticsSection ||
-      element?.dataset?.trackSection ||
-      element?.id ||
-      sectionHeading(element) ||
-      element?.tagName?.toLowerCase() ||
-      "section"
-    );
-  }
-
-  function sectionOf(element) {
-    const section = element?.closest?.(
-      "section, article, aside, header, footer, main, [data-analytics-section], [data-track-section]",
-    );
-    return section || null;
-  }
-
-  function clickLabel(element) {
-    return text(
-      element?.getAttribute?.("aria-label") ||
-        element?.getAttribute?.("title") ||
-        element?.dataset?.analyticsLabel ||
-        element?.dataset?.profileLink ||
-        element?.textContent,
-    );
-  }
-
-  function clickHref(element) {
-    if (!element || element.tagName !== "A") {
-      return "";
+  function start() {
+    gtag('consent','update',mode(active));
+    if (active.analytics && !loaded && /^G-[A-Z0-9]+$/.test(id)) {
+      loaded = true;
+      const config = {
+        allow_google_signals:active.signals,
+        allow_ad_personalization_signals:false,
+        cookie_prefix:site.key,
+        cookie_expires:age, cookie_update:false,
+        page_location:cleanPage(), page_referrer:referrer(),
+        send_page_view:true
+      };
+      gtag('set', config);
+      gtag('js', new Date());
+      gtag('config',id,config);
+      script('https://www.googletagmanager.com/gtag/js?id=' + id);
+      measure();
     }
-    return String(element.getAttribute("href") || "");
-  }
-
-  function isWhatsAppElement(element, href) {
-    return (
-      element.classList.contains("whatsapp-button") ||
-      element.classList.contains("floating-whatsapp") ||
-      (href && href.includes("wa.me"))
-    );
-  }
-
-  function isNavigationElement(element) {
-    return Boolean(
-      element.closest(".top-nav") ||
-        element.closest("nav[aria-label]") ||
-        element.closest("nav") ||
-        element.closest(".language-toggle"),
-    );
-  }
-
-  function isHeroElement(element) {
-    return Boolean(
-      element.closest(".hero") ||
-        element.closest(".page-hero") ||
-        element.closest(".investor-gate") ||
-        element.closest(".backoffice-login-view"),
-    );
-  }
-
-  function isProjectElement(element) {
-    return Boolean(element.closest(".project-card, .case-cover, .page-card"));
-  }
-
-  function inferClickType(element, href) {
-    if (isWhatsAppElement(element, href)) {
-      return "whatsapp_button";
+    if (active.meta && !window.fbq) {
+      const pixel = window.fbq = window._fbq = function() {
+        if (pixel.callMethod) pixel.callMethod.apply(pixel, arguments);
+        else pixel.queue.push(arguments);
+      };
+      pixel.push = pixel;
+      pixel.loaded = true;
+      pixel.version = '2.0';
+      pixel.queue = [];
+      pixel('set','autoConfig',false,site.pixel);
+      pixel('init',site.pixel);
+      pixel('track','PageView');
+      script('https://connect.facebook.net/en_US/fbevents.js');
     }
-    if (element.closest(".language-toggle")) {
-      return "language_toggle";
-    }
-    if (element.closest(".top-nav")) {
-      return "header_nav";
-    }
-    if (element.closest("nav")) {
-      return "navigation";
-    }
-    if (element.classList.contains("profile-card")) {
-      return "route_card";
-    }
-    if (element.classList.contains("case-cover") || element.classList.contains("project-card")) {
-      return "project_card";
-    }
-    if (element.matches("input[type='submit'], button[type='submit']")) {
-      return "submit_button";
-    }
-    if (element.matches("button, input[type='button'], [role='button']")) {
-      return "button";
-    }
-    if (element.tagName === "A") {
-      return "link";
-    }
-    return "click";
   }
-
-  function push(eventName, params = {}) {
-    if (botTrafficDetected || !consent.analytics) {
-      return;
-    }
-
-    window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push({
-      event: eventName,
-      page_path: window.location.pathname,
-      page_location: window.location.href,
-      page_title: document.title,
-      page_language: pageLanguage,
-      page_type: pageType(),
-      page_referrer: document.referrer || "",
-      body_class: body?.className || "",
-      ...params,
-    });
-  }
-
-  function pushOnce(eventName, key, params = {}) {
-    const eventKey = `${eventName}:${key}`;
-    if (seenEvents.has(eventKey)) {
-      return;
-    }
-
-    seenEvents.add(eventKey);
-    push(eventName, params);
-  }
-
-  function pushWhatsAppClick(params = {}) {
-    push("roberto_moraga_whatsapp_click", params);
-    push("whatsapp_click", params);
-  }
-
-  function trackPageView() {
-    pushOnce("roberto_moraga_page_view", `page:${window.location.pathname}${window.location.search}`, {
-      page_hash: window.location.hash || "",
-      page_body_id: body?.id || "",
-      page_template: body?.dataset?.pageTemplate || "",
-    });
-  }
-
-  function trackSectionView(element) {
-    const name = sectionName(element);
-    pushOnce("roberto_moraga_section_view", name, {
-      section_name: name,
-      section_id: element.id || "",
-      section_label: sectionHeading(element),
-      section_class: element.className || "",
-    });
-  }
-
-  function trackScrollDepth() {
-    const doc = document.documentElement;
-    const viewport = window.innerHeight || doc.clientHeight || 0;
-    const pageHeight = Math.max(doc.scrollHeight, document.body?.scrollHeight || 0);
-    const maxScrollable = Math.max(pageHeight - viewport, 1);
-    const scrollTop = window.scrollY || doc.scrollTop || 0;
-    const percent = Math.min(100, Math.max(0, Math.round((scrollTop / maxScrollable) * 100)));
-
-    scrollThresholds.forEach((threshold) => {
-      if (percent >= threshold && !seenScrollThresholds.has(threshold)) {
-        seenScrollThresholds.add(threshold);
-        push("roberto_moraga_scroll_depth", {
-          scroll_percent: threshold,
-        });
+  // Remove only this site's identifiers. Atlas and the main site share a host.
+  function clearCookies(google, meta) {
+    try {
+      for (const entry of document.cookie.split(';')) {
+        const name = entry.trim().split('=')[0];
+        const ours = name.startsWith(site.key + '_') || name === '_ga_' + id.slice(2) ||
+          ((site.key === 'samadi' || site.key === 'moraga') && /^(_ga($|_)|_gid$|_gcl_)/.test(name));
+        if (!(google && ours) && !(meta && site.pixel && /^_fb[pc]$/.test(name))) continue;
+        for (const d of ['', '; Domain=' + location.hostname, '; Domain=' + site.domain]) {
+          document.cookie = name + '=; Path=/; Max-Age=0; SameSite=Lax' + d;
+        }
       }
-    });
+    } catch {}
   }
-
-  function scheduleScrollTracking() {
-    if (scrollTicking || manualMode) {
+  function choose(pref, persist = true) {
+    const previous = active;
+    active = normalize(pref);
+    if (persist) {
+      try { localStorage.setItem(key,JSON.stringify({...active,at:Date.now()})); } catch {}
+    }
+    panel.hidden = true;
+    settings.hidden = false;
+    const stopGoogle = previous.analytics && !active.analytics;
+    const stopMeta = previous.meta && !active.meta;
+    if (stopGoogle) window['ga-disable-' + id] = true;
+    if (stopMeta && window.fbq) window.fbq('consent','revoke');
+    if (!active.analytics || !active.meta) clearCookies(!active.analytics,!active.meta);
+    if (stopGoogle || stopMeta || (previous.analytics && previous.signals !== active.signals)) {
+      gtag('consent','update',mode(active));
+      gtag('set','allow_google_signals',active.signals);
+      // Unload all vendor listeners, including automatic measurement.
+      location.reload();
       return;
     }
-
-    scrollTicking = true;
-    window.requestAnimationFrame(() => {
-      trackScrollDepth();
-      scrollTicking = false;
-    });
+    start();
   }
-
-  function trackClick(element) {
-    const href = clickHref(element);
-    const clickId = element?.dataset?.analyticsId || element?.id || "";
-    const label = clickLabel(element);
-    const section = sectionOf(element);
-    const sectionId = section?.id || "";
-    const withinHero = isHeroElement(element);
-    const isWhatsApp = isWhatsAppElement(element, href);
-    const isProfileCard = element.classList.contains("profile-card");
-    const isProject = isProjectElement(element);
-
-    push("roberto_moraga_click", {
-      click_type: inferClickType(element, href),
-      click_text: label.slice(0, 120),
-      click_id: clickId,
-      click_class: element.className || "",
-      click_href: href,
-      click_section: sectionId,
-      click_role: element.getAttribute("role") || "",
-      click_target: element.getAttribute("target") || "",
-    });
-
-    if (isWhatsApp) {
-      const whatsappLocation = element.classList.contains("floating-whatsapp")
-        ? "floating"
-        : withinHero
-          ? "hero"
-          : sectionId || "page";
-
-      pushWhatsAppClick({
-        click_type: "whatsapp_button",
-        click_text: label.slice(0, 120),
-        click_href: href,
-        click_section: sectionId,
-        whatsapp_location: whatsappLocation,
-        click_id: clickId,
-      });
-    }
-
-    if (withinHero && (isWhatsApp || element.matches("a, button, [role='button'], input[type='submit']"))) {
-      push("roberto_moraga_hero_cta_click", {
-        click_text: label.slice(0, 120),
-        click_href: href,
-        click_section: sectionId,
-        cta_type: isWhatsApp ? "whatsapp" : element.tagName.toLowerCase(),
-        cta_location: sectionId || "hero",
-        click_id: clickId,
-      });
-    }
-
-    if (isNavigationElement(element)) {
-      push("roberto_moraga_navigation_intent", {
-        click_text: label.slice(0, 120),
-        click_href: href,
-        click_section: sectionId,
-        nav_area: element.closest(".top-nav") ? "top" : "nav",
-      });
-    }
-
-    if (element.closest(".language-toggle")) {
-      push("roberto_moraga_language_switch", {
-        click_text: label.slice(0, 120),
-        click_href: href,
-        click_section: sectionId,
-        target_language: href.includes("index-en") ? "en" : "es",
-      });
-    }
-
-    if (isProfileCard) {
-      push("roberto_moraga_route_intent", {
-        click_text: label.slice(0, 120),
-        click_href: href,
-        click_section: sectionId,
-        route_key: element.dataset.profileLink || "",
-      });
-    }
-
-    if (isProject && href) {
-      push("roberto_moraga_project_open", {
-        click_text: label.slice(0, 120),
-        click_href: href,
-        click_section: sectionId,
-        project_title: label.slice(0, 120),
-        project_url: href,
-        open_source: element.classList.contains("case-cover") ? "card" : "link",
-      });
-    }
+  window.addEventListener('storage',e => {
+    if (e.key !== key && e.key !== null) return;
+    const next = read();
+    choose(next || off,false);
+    if (!next) open(false);
+  });
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    const next = read();
+    if (!next || JSON.stringify(next) !== JSON.stringify(active)) location.reload();
+  });
+  const host = document.createElement('div');
+  host.id = 'site-preferences';
+  document.body.appendChild(host);
+  const root = host.attachShadow({mode:'open'});
+  const more = msg('Política de cookies','Cookie policy');
+  const label = msg('Preferencias de cookies','Cookie preferences');
+  const metaText = site.pixel ? msg(' Meta Pixel mide las campañas que te traen aquí.',' Meta Pixel measures campaign performance.') : '';
+  const c = msg('Configurar','Customize');
+  root.innerHTML = `
+    <style>
+      :host{all:initial;color-scheme:light;--ink:${site.accent};font:14px/1.48 system-ui,sans-serif}
+      *{box-sizing:border-box}
+      [hidden]{display:none!important}
+      section,#settings{position:fixed;z-index:2147483645;left:clamp(10px,2vw,24px);bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 6px 36px #07111c30;border:1px solid #d5dadf;background:white;color:#1a2934}
+      section{padding:20px;width:min(460px,calc(100vw - 20px));border-radius:16px;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+      h2{color:var(--ink);font:700 17px/1.24 system-ui,sans-serif;margin:0}
+      p{margin:8px 0;color:#384552}
+      button,a{font:inherit;cursor:pointer;color:var(--ink);touch-action:manipulation}
+      button{border:0}
+      button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #287bd3;outline-offset:3px}
+      a,#custom{text-underline-offset:3px;text-decoration:underline;font-weight:600}
+      #custom{background:none;padding:6px 0}
+      .links,.actions{display:flex;align-items:center;gap:12px;justify-content:space-between}
+      .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+      .actions button,#save{background:var(--ink);color:white;min-height:44px;padding:10px 6px;border-radius:9px;font-weight:650;width:100%}
+      .actions button:hover,#save:hover{opacity:.9}
+      #settings{font-size:12px;font-weight:600;line-height:1;padding:10px 13px;border-radius:25px}
+      #options{border-block:1px solid #d5dadf;margin:6px 0;padding:10px 0 14px}
+      label{display:flex;gap:9px;align-items:flex-start;padding:7px 0;cursor:pointer}
+      input{width:18px;height:18px;margin:2px 0;flex:none;accent-color:var(--ink)}
+      #save{margin-top:7px}
+      @media(max-width:540px){section{padding:15px;left:10px;font-size:13px}.actions{gap:7px}h2{font-size:16px}}
+    </style>
+    <button id="settings" hidden aria-label="${label}">Cookies</button>
+    <section role="dialog" aria-labelledby="cookie-title" hidden>
+      <h2 id="cookie-title">${site.name} · Cookies</h2>
+      <p>${msg('Con tu permiso, usamos cookies propias y de Google Analytics para saber qué páginas visitas y qué te interesa. Google Signals permite obtener estadísticas de edad, sexo e intereses.','With your permission, we use our own and Google Analytics cookies to understand visits and engagement. Google Signals provides aggregate age, gender and interest reports.')}${metaText}</p>
+      <div class="links"><a href="${site.policy}">${more}</a><button id="custom" aria-controls="options" aria-expanded="false">${c}</button></div>
+      <div id="options" hidden>
+        <div>${msg('Necesarias siempre activas. Puedes cambiar de opinión en «Cookies».','Essential storage is always on. You can change your choice under Cookies.')}</div>
+        <label><input id="analytics" type="checkbox">${msg('Analítica de visitas y navegación (Google Analytics)','Site visits and engagement (Google Analytics)')}</label>
+        <label><input id="signals" type="checkbox">${msg('Informes demográficos con Google Signals. Requiere analítica y permite a Google asociar visitas con tu cuenta mediante identificadores publicitarios.','Google Signals demographic reports. Requires analytics and lets Google associate visits with your account using advertising identifiers.')}</label>
+        ${site.pixel ? '<label><input id="meta" type="checkbox">' + msg('Marketing y medición de campañas (Meta Pixel)','Marketing and campaign measurement (Meta Pixel)') + '</label>' : ''}
+        <button id="save">${msg('Guardar selección','Save choices')}</button>
+      </div>
+      <div class="actions"><button id="accept">${msg('Aceptar todo','Accept all')}</button><button id="reject">${msg('Rechazar todo','Reject all')}</button></div>
+    </section>`;
+  const get = selector => root.querySelector(selector);
+  const panel = get('section'), settings = get('#settings'), custom = get('#custom');
+  const options = get('#options'), analytics = get('#analytics'), signals = get('#signals'), meta = get('#meta');
+  function expand(value) {
+    options.hidden = !value;
+    custom.setAttribute('aria-expanded', String(value));
+    custom.textContent = value ? msg('Ocultar opciones','Hide options') : c;
   }
-
-  function bindClickTracking() {
-    document.addEventListener(
-      "click",
-      (event) => {
-        if (manualMode) {
-          return;
-        }
-
-        const element = event.target?.closest?.(
-          "a, button, input[type='submit'], input[type='button'], [role='button'], summary",
-        );
-        if (!element || element.closest("[data-analytics-ignore]")) {
-          return;
-        }
-
-        trackClick(element);
-      },
-      true,
-    );
+  function open(details) {
+    analytics.checked = active.analytics;
+    signals.checked = active.signals;
+    if (meta) meta.checked = active.meta;
+    expand(details);
+    panel.hidden = false;
+    settings.hidden = true;
+    if (details) custom.focus();
   }
+  analytics.onchange = () => { if (!analytics.checked) signals.checked = false; };
+  signals.onchange = () => { if (signals.checked) analytics.checked = true; };
+  custom.onclick = () => expand(options.hidden);
+  settings.onclick = () => open(true);
+  get('#reject').onclick = () => choose(off);
+  get('#accept').onclick = () => choose({analytics:true,signals:true,meta:true});
+  get('#save').onclick = () => choose({analytics:analytics.checked, signals:signals.checked, meta:meta?.checked});
+  document.getElementById('prefs')?.addEventListener('click',e => {e.preventDefault();open(true);});
+  if (!saved) open(false);
+  else { settings.hidden = false; start(); }
 
-  function bindFormTracking() {
-    document.addEventListener(
-      "focusin",
-      (event) => {
-        if (manualMode) {
-          return;
-        }
-
-        const field = event.target?.closest?.("input, select, textarea");
-        const form = field?.form || field?.closest?.("form");
-        if (!field || !form || form.closest("[data-analytics-ignore]")) {
-          return;
-        }
-
-        if (seenForms.has(form)) {
-          return;
-        }
-
-        seenForms.add(form);
-        const formSection = sectionOf(form);
-        push("roberto_moraga_form_start", {
-          form_id: form.id || "",
-          form_name: form.getAttribute("name") || "",
-          form_action: form.getAttribute("action") || "",
-          form_method: (form.getAttribute("method") || "get").toLowerCase(),
-          form_section: formSection?.id || "",
-          form_class: form.className || "",
-          form_field: field.name || field.id || field.type || "",
-        });
-      },
-      true,
-    );
-
-    document.addEventListener(
-      "submit",
-      (event) => {
-        if (manualMode) {
-          return;
-        }
-
-        const form = event.target;
-        if (!(form instanceof HTMLFormElement) || form.closest("[data-analytics-ignore]")) {
-          return;
-        }
-
-        const formSection = sectionOf(form);
-        const submitter = event.submitter || null;
-        push("roberto_moraga_form_submit", {
-          form_id: form.id || "",
-          form_name: form.getAttribute("name") || "",
-          form_action: form.getAttribute("action") || "",
-          form_method: (form.getAttribute("method") || "get").toLowerCase(),
-          form_section: formSection?.id || "",
-          form_class: form.className || "",
-          submitter_text: submitter ? clickLabel(submitter).slice(0, 120) : "",
-          submitter_type: submitter ? submitter.getAttribute("type") || submitter.tagName.toLowerCase() : "",
-        });
-      },
-      true,
-    );
-  }
-
-  function initSectionTracking() {
-    if (manualMode) {
-      return;
+  function measure() {
+    // Events contain only fixed actions, section identifiers and public catalogue keys.
+    const reached = new Set();
+    function once(event,params={}) {
+      if (reached.has(event)) return;
+      reached.add(event);
+      emit(event,params);
     }
-
-    const targets = Array.from(
-      new Set(
-        document.querySelectorAll(
-          "main > section, main > article, main > aside, section[id], article[id], [data-analytics-section], [data-track-section]",
-        ),
-      ),
-    ).filter((element) => element instanceof Element);
-
-    if (!targets.length) {
-      return;
+    function depth() {
+      const height = document.documentElement.scrollHeight;
+      if (height <= innerHeight || scrollY < 1) return;
+      const percent = 100 * (scrollY + innerHeight) / height;
+      for (const n of [25,50,75]) if (percent >= n) once('scroll_' + n,{percent_scrolled:n});
+      // GA4 enhanced measurement handles 90%.
     }
-
-    const immediateTargets = targets.filter((element) => element.matches("main > section, main > article, [data-analytics-section]"));
-    immediateTargets.slice(0, 1).forEach(trackSectionView);
-
-    if (!("IntersectionObserver" in window)) {
-      targets.forEach(trackSectionView);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) {
-            return;
-          }
-
-          observer.unobserve(entry.target);
-          trackSectionView(entry.target);
-        });
-      },
-      {
-        rootMargin: "0px 0px -12% 0px",
-        threshold: 0.25,
-      },
-    );
-
-    targets.forEach((element) => observer.observe(element));
-  }
-
-  function init() {
-    window.robertoMoragaAnalytics = botTrafficDetected
-      ? {
-          push() {},
-          pushOnce() {},
-          trackClick() {},
-          trackPageView() {},
-          trackSectionView() {},
+    let pending = false;
+    addEventListener('scroll', () => {
+      if (!pending) {
+        pending = true;
+        requestAnimationFrame(() => { pending = false; depth(); });
+      }
+    }, {passive:true});
+    if ('IntersectionObserver' in window) {
+      const seen = new Set();
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target;
+          observer.unobserve(el);
+          const section = el.id || 'hero';
+          if (seen.has(section) || !/^[\w-]{1,60}$/.test(section)) continue;
+          seen.add(section);
+          emit('section_view',{section_name:section});
         }
-      : {
-          push,
-          pushOnce,
-          trackClick,
-          trackPageView,
-          trackSectionView,
-        };
-
-    if (botTrafficDetected || manualMode) {
-      return;
+      }, {rootMargin:'-10% 0px -25% 0px'});
+      document.querySelectorAll('main section[id],main .hero,main .page-hero,main article.service-card[id]').forEach(el => observer.observe(el));
     }
-
-    trackPageView();
-    bindClickTracking();
-    bindFormTracking();
-    initSectionTracking();
-    trackScrollDepth();
-    window.addEventListener("scroll", scheduleScrollTracking, { passive: true });
-    window.addEventListener("resize", scheduleScrollTracking);
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => { initConsent(); init(); }, { once: true });
-  } else {
-    initConsent();
-    init();
+    const contact = method => emit(method + '_click',{method});
+    document.addEventListener('click', e => {
+      const a = e.target.closest?.('a[href]');
+      if (!a) return;
+      let url;
+      try { url = new URL(a.href, location.href); } catch { return; }
+      if (/^(wa\.me|(?:api\.|web\.)?whatsapp\.com)$/.test(url.hostname) || url.protocol === 'whatsapp:') contact('whatsapp');
+      else if (url.protocol === 'mailto:') contact('email');
+      else if (url.protocol === 'tel:') contact('phone');
+      else if (url.origin === location.origin && url.hash === '#contacto') emit('contact_cta');
+      else if (a.closest('.language-toggle')) emit('language_switch');
+    }, true);
+    document.addEventListener('play',e => {
+      if (e.target.tagName === 'VIDEO' && !e.target.autoplay) once('video_play');
+    }, true);
+    document.addEventListener('lead-saved', () => emit('generate_lead',{method:'web'}));
+    document.addEventListener('whatsapp-prepared', () => contact('whatsapp'));
+    document.addEventListener('project-open', () => emit('project_open'));
+    document.addEventListener('roberto-moraga-map-project-select', () => emit('project_map_select'));
+    if (/^\/proyectos\/[\w-]+\/(?:index\.html)?$/.test(path)) {
+      const slug = path.split('/')[2];
+      emit('view_item',{items:[{item_id:slug,item_name:slug,item_category:'proyecto'}]});
+    }
   }
 })();

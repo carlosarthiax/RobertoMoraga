@@ -32,6 +32,7 @@
     }
 
     const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(lines.join("\n"))}`;
+    document.dispatchEvent(new Event("whatsapp-prepared"));
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     if (status) {
       status.hidden = false;
