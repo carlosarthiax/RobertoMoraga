@@ -3,3 +3,19 @@ RewriteEngine On
 # Consolidate the alternate host so Google indexes one authoritative domain.
 RewriteCond %{HTTP_HOST} ^www\.roberto-moraga\.com$ [NC]
 RewriteRule ^ https://robertomoraga.com%{REQUEST_URI} [R=301,L]
+
+# Public-site security hardening. No directory listing or deployment/source artefacts.
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L,NC]
+  RewriteRule (^|/)(?:Procfile|Dockerfile|requirements\.txt|README(?:\.[^/]+)?|[^/]+\.(?:py|pyc|pyo|sql|ini|toml|yaml|yml|bak|sqlite|sqlite3|db|pem|key|sh|log|md))$ - [F,L,NC]
+  RewriteRule (^|/)(?:config|credentials|secrets)(?:\.[^/]+)?\.php$ - [F,L,NC]
+</IfModule>
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), payment=()"
+  Header always set Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+</IfModule>
