@@ -23,10 +23,38 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Resolve verified Hostinger FTPS hostname
+        id: ftps-target
+        env:
+          FTP_TARGET: ${{ secrets.HOSTINGER_FTP_HOST }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ipaddress, os, re, socket
+          target = os.environ.get("FTP_TARGET", "").strip()
+          try:
+              address = ipaddress.ip_address(target)
+          except ValueError:
+              host = target.lower().rstrip(".")
+          else:
+              try:
+                  host = socket.gethostbyaddr(str(address))[0].lower().rstrip(".")
+                  resolved = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, 21, type=socket.SOCK_STREAM)}
+                  if address not in resolved:
+                      raise ValueError("forward DNS mismatch")
+              except (OSError, ValueError):
+                  raise SystemExit("Cannot verify the FTPS server hostname. Use the certificate-matching Hostinger hostname in HOSTINGER_FTP_HOST.")
+          if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.hstgr\.io", host):
+              raise SystemExit("FTPS host must be the verified Hostinger hostname ending in .hstgr.io; plaintext or unverified TLS is forbidden.")
+          print("::add-mask::" + host)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("host=" + host, file=out)
+          PY
+
       - name: Deploy website via Hostinger FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.HOSTINGER_FTP_HOST }}
+          server: ${{ steps.ftps-target.outputs.host }}
           username: ${{ secrets.HOSTINGER_FTP_USER }}
           password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
           protocol: ftps
