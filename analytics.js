@@ -258,7 +258,23 @@
       }, {rootMargin:'-10% 0px -25% 0px'});
       document.querySelectorAll('main section[id],main .hero,main .page-hero,main article.service-card[id]').forEach(el => observer.observe(el));
     }
-    const contact = method => emit(method + '_click',{method});
+    // Track the funnel without reading input values, link query strings or contact details.
+    const leadForms = '#leadForm,#contactForm,form[data-contact-form],form[data-owner-contact-form],form[action="/api/experiment-leads"]';
+    const startedForms = new WeakSet();
+    document.addEventListener('focusin', e => {
+      const field = e.target.closest?.('input,textarea,select');
+      const form = field?.closest(leadForms);
+      if (!form || startedForms.has(form)) return;
+      startedForms.add(form);
+      emit('lead_form_start');
+    }, true);
+    document.addEventListener('submit', e => {
+      if (e.target.matches?.(leadForms)) emit('lead_form_submit');
+    }, true);
+    const contact = (method, origin = 'link', done) => {
+      const extra = typeof done === 'function' ? {event_callback:done,event_timeout:350} : {};
+      emit(method + '_click',{method,contact_origin:origin,...extra});
+    };
     document.addEventListener('click', e => {
       const a = e.target.closest?.('a[href]');
       if (!a) {
@@ -268,7 +284,7 @@
       }
       let url;
       try { url = new URL(a.href, location.href); } catch { return; }
-      if (/^(wa\.me|(?:api\.|web\.)?whatsapp\.com)$/.test(url.hostname) || url.protocol === 'whatsapp:') contact('whatsapp');
+      if (/^(wa\.me|(?:api\.|web\.)?whatsapp\.com)$/.test(url.hostname) || url.protocol === 'whatsapp:' || (url.origin === location.origin && url.pathname.startsWith('/contacto-whatsapp/'))) contact('whatsapp');
       else if (url.protocol === 'mailto:') contact('email');
       else if (url.protocol === 'tel:') contact('phone');
       else if (url.origin === location.origin && (url.hash === '#contacto' || /^\/contacto\/?$/.test(url.pathname))) emit('contact_cta');
@@ -278,7 +294,7 @@
       if (e.target.tagName === 'VIDEO' && !e.target.autoplay) once('video_play');
     }, true);
     document.addEventListener('lead-saved', () => emit('generate_lead',{method:'web'}));
-    document.addEventListener('whatsapp-prepared', () => contact('whatsapp'));
+    document.addEventListener('whatsapp-prepared', e => contact('whatsapp','form',e.detail?.done));
     document.addEventListener('keydown', e => {
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
           e.target.closest?.('[data-project-viewer],.project-lightbox')) once('gallery_browse');
