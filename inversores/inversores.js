@@ -660,6 +660,7 @@
   }
 
   loginForm?.addEventListener("submit", handleLogin);
+  loginForm?.querySelector("button[type=submit]")?.removeAttribute("disabled");
 
   async function handleLogout() {
     try {

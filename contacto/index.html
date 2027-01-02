@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="/styles.css?v=20260814a" />
     <link rel="stylesheet" href="/marketing.css?v=marketing-v7" />
     <script src="/analytics.js?v=20270101-funnel" defer></script>
-    <script src="/contact-form.js?v=20261229-1" defer></script>
+    <script src="/contact-form.js?v=20270101-privacy-candidate" defer></script>
     
     
         <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Roberto Moraga","url":"https://www.roberto-moraga.com","logo":"https://www.roberto-moraga.com/assets/logo.svg"}</script>
@@ -83,7 +83,7 @@
           <h2>Déjanos tus datos y te respondemos</h2>
           <p>Necesitamos estos datos para valorar rápidamente la vivienda y su encaje.</p>
         </div>
-        <form class="page-form contact-owner-form" data-owner-contact-form>
+        <form class="page-form contact-owner-form" data-owner-contact-form method="post" action="/contacto/">
           <div class="contact-form-grid">
             <label>Nombre
               <input name="nombre" type="text" autocomplete="name" required placeholder="Tu nombre" />
@@ -101,7 +101,7 @@
           <label>Información adicional <span>(opcional)</span>
             <textarea name="mensaje" rows="4" placeholder="Habitaciones, baños o cualquier detalle que quieras añadir."></textarea>
           </label>
-          <button class="button button-light" type="submit">Enviar datos por WhatsApp</button>
+          <p class="page-lead" id="contact-privacy">Al continuar, se prepara un mensaje con tus datos para WhatsApp. Tú decides si lo envías. El servicio externo recibe los datos necesarios para esta comunicación. No incluyas documentos personales ni datos sensibles. Lee la <a href="/privacidad/">información de privacidad</a> y la <a href="https://www.whatsapp.com/legal/privacy-policy-eea" target="_blank" rel="noopener noreferrer">política de WhatsApp</a>.</p><button class="button button-light" type="submit" disabled aria-describedby="contact-privacy">Continuar en WhatsApp</button><noscript><p>El formulario requiere JavaScript. Puedes usar el enlace directo de contacto por WhatsApp.</p></noscript>
           <p class="form-status" data-owner-form-status hidden role="status"></p>
         </form>
       </section>

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="../styles.css?v=callback-api-v8" />
     <link rel="stylesheet" href="./inversores.css?v=investor-portal-v1" />
     <script src="../analytics.js?v=20270101-funnel" defer></script>
-    <script src="./inversores.js?v=investor-portal-v2" defer></script>
+    <script src="./inversores.js?v=20270101-privacy-candidate" defer></script>
   </head>
   <body class="investor-page" data-investor-page>
     <header class="site-header investor-header" aria-label="Cabecera del portal">
@@ -44,9 +44,9 @@
     <main class="investor-main">
       <section class="investor-gate" id="login" data-login-view>
         <div class="investor-gate-copy">
-          <p class="eyebrow">Invierte</p>
-          <h1>Invierte</h1>
-          <p>24 meses. Principal e intereses cada mes.</p>
+          <p class="eyebrow">Acceso privado</p>
+          <h1>Portal de inversores</h1>
+          <p>Información sobre contratos existentes y consultas generales. Cualquier aportación implica riesgo de impago y pérdida de capital. No hay rendimientos garantizados ni contratación por esta página. Antes de decidir, solicita todos los términos y su valoración profesional.</p>
           <div class="investor-gate-actions">
             <a class="button" href="#login-card">Entrar al portal</a>
             <a
@@ -56,17 +56,17 @@
               rel="noopener"
             >
               <img class="whatsapp-icon" src="../assets/whatsapp.svg" alt="" aria-hidden="true" />
-              Empezar por WhatsApp
+              Solicitar información
             </a>
           </div>
           <div class="investor-proof-grid" aria-label="Resumen del portal">
             <div>
-              <strong>24 meses</strong>
-              <span>Ciclo total</span>
+              <strong>Plazo</strong>
+              <span>Según contrato</span>
             </div>
             <div>
               <strong>Cuotas</strong>
-              <span>Principal e intereses cada mes</span>
+              <span>Según calendario contractual</span>
             </div>
             <div>
               <strong>Acceso</strong>
@@ -75,7 +75,7 @@
           </div>
         </div>
 
-        <form class="investor-login-card" id="login-card" data-investor-login novalidate>
+        <form class="investor-login-card" id="login-card" data-investor-login method="post" action="/inversores/" novalidate>
           <div class="form-heading">
             <p class="eyebrow">Acceso inversor</p>
             <h2>Identifícate</h2>
@@ -88,9 +88,9 @@
             Clave
             <input name="password" type="password" autocomplete="current-password" required />
           </label>
-          <button class="button" type="submit">Entrar</button>
+          <button class="button" type="submit" disabled>Entrar</button><noscript><p>El acceso privado requiere JavaScript.</p></noscript>
           <p class="investor-login-note">
-            Si todavía no eres inversor, empieza por WhatsApp.
+            Si necesitas información, puedes usar el canal de contacto. Consulta la <a href="/privacidad/">política de privacidad</a>.
           </p>
           <p class="form-status" data-login-status role="status" aria-live="polite" hidden></p>
         </form>
@@ -218,7 +218,7 @@
         <span class="brand-mark" aria-hidden="true">RM</span>
         Roberto Moraga
       </span>
-      <span>Portal privado de inversores con datos de demostración.</span>
+      <span>Acceso privado para titulares de contratos. No inviertas sin conocer las condiciones, riesgos, gastos y contrapartes.</span><nav aria-label="Legal"><a href="/aviso-legal/">Aviso legal</a> · <a href="/privacidad/">Privacidad</a> · <a href="/cookies/">Cookies</a></nav>
     </footer>
   </body>
 </html>

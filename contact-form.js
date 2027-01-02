@@ -7,6 +7,7 @@
   const status = form.querySelector("[data-owner-form-status]");
   const whatsappNumber = "34684409811";
 
+  form.querySelector("button[type=submit]")?.removeAttribute("disabled");
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!form.reportValidity()) {

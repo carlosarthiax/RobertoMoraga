@@ -1920,8 +1920,8 @@
 
     function openModal(card) {
       const url = new URL(card.href, window.location.href);
-      const isInstagram = url.hostname.includes("instagram.com");
-      const youtubeId = url.hostname.includes("youtu.be")
+      const isInstagram = ["instagram.com", "www.instagram.com"].includes(url.hostname);
+      const youtubeId = url.hostname === "youtu.be"
         ? url.pathname.slice(1)
         : url.searchParams.get("v");
       const instagramMatch = url.pathname.match(/\/(reel|p)\/([^/]+)/);
@@ -1935,13 +1935,34 @@
         return;
       }
 
-      const iframe = document.createElement("iframe");
-      iframe.src = embedUrl;
-      iframe.title = card.querySelector("h3")?.textContent?.trim() || (isInstagram ? "Instagram" : "YouTube");
-      iframe.loading = "eager";
-      iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-      iframe.allowFullscreen = true;
-      frame.replaceChildren(iframe);
+      const provider = isInstagram ? "Instagram" : "YouTube";
+      const en = pageLanguage === "en";
+      const gate = document.createElement("div");
+      gate.style.cssText = "min-height:240px;padding:24px;display:grid;align-content:center;justify-items:center;gap:12px;background:#1e3642;color:#fff;text-align:center";
+      const title = document.createElement("h3");
+      title.textContent = en ? "External content · " + provider : "Contenido externo · " + provider;
+      const notice = document.createElement("p");
+      notice.textContent = en ? "Loading the video will connect to this provider, which may process your IP, device information and cookies under its own policy." : "Al cargar este vídeo conectas con este proveedor, que puede tratar tu dirección IP, datos del dispositivo y cookies según su propia política.";
+      const load = document.createElement("button");
+      load.type = "button"; load.className = "button"; load.textContent = en ? "Allow and load this video" : "Permitir y cargar este vídeo";
+      const decline = document.createElement("button");
+      decline.type = "button"; decline.className = "button"; decline.textContent = en ? "Do not load" : "No cargar";
+      const external = document.createElement("a");
+      external.href = url.href; external.target = "_blank"; external.rel = "noopener noreferrer";
+      external.style.color = "#fff"; external.textContent = en ? "Open at the original provider instead" : "Abrir directamente en la fuente";
+      load.addEventListener("click", () => {
+        const iframe = document.createElement("iframe");
+        iframe.src = embedUrl;
+        iframe.title = card.querySelector("h3")?.textContent?.trim() || provider;
+        iframe.loading = "eager";
+        iframe.referrerPolicy = "no-referrer";
+        iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        iframe.allowFullscreen = true;
+        frame.replaceChildren(iframe);
+      }, {once:true});
+      decline.addEventListener("click", closeModal);
+      gate.append(title, notice, load, decline, external);
+      frame.replaceChildren(gate);
       lastFocusedElement = document.activeElement;
       modal.hidden = false;
       document.body.classList.add("media-modal-open");
