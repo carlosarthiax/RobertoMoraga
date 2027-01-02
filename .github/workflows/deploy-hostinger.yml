@@ -27,25 +27,82 @@ jobs:
         id: ftps-target
         env:
           FTP_TARGET: ${{ secrets.HOSTINGER_FTP_HOST }}
+          FTP_PORT: ${{ secrets.HOSTINGER_FTP_PORT }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import ipaddress, os, re, socket
+          import ftplib, ipaddress, os, re, socket, ssl
+
           target = os.environ.get("FTP_TARGET", "").strip()
+          try:
+              port = int(os.environ.get("FTP_PORT", "21"))
+              if not 1 <= port <= 65535:
+                  raise ValueError()
+          except ValueError:
+              raise SystemExit("Invalid configured FTPS port.")
+
+          def acceptable(name):
+              return bool(re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.hstgr\.io", name))
+
+          def resolves_to(name, address):
+              try:
+                  return address in {ipaddress.ip_address(i[4][0]) for i in socket.getaddrinfo(name, port, type=socket.SOCK_STREAM)}
+              except OSError:
+                  return False
+
+          def certificate(address, hostname=None):
+              # Discovery only: authenticate the CA chain, read SANs, send NO username/password.
+              # When hostname is supplied, independently verify it against the certificate with SNI.
+              context = ssl.create_default_context()
+              if hostname is None:
+                  context.check_hostname = False
+              with ftplib.FTP_TLS(context=context, timeout=8) as ftp:
+                  ftp.connect(str(address), port)
+                  if hostname is not None:
+                      ftp.host = hostname
+                  ftp.auth()
+                  return ftp.sock.getpeercert()
+
           try:
               address = ipaddress.ip_address(target)
           except ValueError:
               host = target.lower().rstrip(".")
-          else:
+              if not acceptable(host):
+                  raise SystemExit("FTPS host must be the verified Hostinger hostname ending in .hstgr.io.")
+              # The deployment action also enforces strict TLS, and no credentials
+              # are sent in this preflight.
               try:
-                  host = socket.gethostbyaddr(str(address))[0].lower().rstrip(".")
-                  resolved = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, 21, type=socket.SOCK_STREAM)}
-                  if address not in resolved:
-                      raise ValueError("forward DNS mismatch")
-              except (OSError, ValueError):
-                  raise SystemExit("Cannot verify the FTPS server hostname. Use the certificate-matching Hostinger hostname in HOSTINGER_FTP_HOST.")
-          if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.hstgr\.io", host):
-              raise SystemExit("FTPS host must be the verified Hostinger hostname ending in .hstgr.io; plaintext or unverified TLS is forbidden.")
+                  certificate(host, host)
+              except (OSError, ftplib.Error):
+                  raise SystemExit("FTPS certificate verification failed; provide the correct Hostinger server hostname.")
+          else:
+              # A missing PTR does not prove a server invalid. Derive a concrete
+              # hostname only from a trusted certificate or PTR, require DNS to
+              # resolve back to the exact configured IP, then validate TLS with SNI.
+              candidates = []
+              try:
+                  ptr = socket.gethostbyaddr(str(address))[0].lower().rstrip(".")
+                  if acceptable(ptr) and resolves_to(ptr, address):
+                      candidates.append(ptr)
+              except OSError:
+                  pass
+              if not candidates:
+                  try:
+                      cert = certificate(address)
+                      candidates = sorted({
+                          value.lower().rstrip(".")
+                          for kind, value in cert.get("subjectAltName", ())
+                          if kind == "DNS" and acceptable(value.lower().rstrip(".")) and resolves_to(value.lower().rstrip("."), address)
+                      })
+                  except (OSError, ftplib.Error):
+                      candidates = []
+              if len(candidates) != 1:
+                  raise SystemExit("Cannot determine a unique certificate-matching Hostinger hostname. Set HOSTINGER_FTP_HOST to the verified hostname from hPanel.")
+              host = candidates[0]
+              try:
+                  certificate(address, host)
+              except (OSError, ftplib.Error):
+                  raise SystemExit("Cannot verify the Hostinger FTPS certificate for the configured IP. Set the verified hostname from hPanel.")
           print("::add-mask::" + host)
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print("host=" + host, file=out)
